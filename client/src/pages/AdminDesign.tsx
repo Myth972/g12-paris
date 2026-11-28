@@ -337,7 +337,9 @@ export default function AdminDesign() {
     toast.success(t('admin.design.toastReset'));
   };
 
-  if (user?.role !== "admin") {
+  // Design : ouvert aux éditeurs comme aux administrateurs. Les procédures
+  // siteSettings.set acceptent déjà les deux rôles côté serveur.
+  if (user?.role !== "admin" && user?.role !== "editeur") {
     return (
       <div className="container py-20 text-center">
         <Shield className="w-12 h-12 text-muted-foreground mx-auto mb-4" />

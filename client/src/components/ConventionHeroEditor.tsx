@@ -30,7 +30,8 @@ export default function ConventionHeroEditor({
   ref?: Ref<TextBlockEditorHandle>;
 }) {
   const { user } = useAuth();
-  const isAdmin = user?.role === "admin";
+  // Les éditeurs gèrent les textes de la Convention au même titre que les admins.
+  const canEdit = user?.role === "admin" || user?.role === "editeur";
 
   const [open, setOpen] = useState(false);
   const [h1, setH1] = useState<string>(HERO_DEFAULTS.h1);
@@ -41,7 +42,7 @@ export default function ConventionHeroEditor({
   const hydrated = useRef(false);
 
   const settingsQuery = trpc.siteSettings.getAll.useQuery(undefined, {
-    enabled: isAdmin,
+    enabled: canEdit,
   });
   const setSetting = trpc.siteSettings.set.useMutation();
   const suggest = trpc.ai.suggest.useMutation();
@@ -89,7 +90,7 @@ export default function ConventionHeroEditor({
 
   useImperativeHandle(ref, () => ({ save }), [save]);
 
-  if (!isAdmin) return null;
+  if (!canEdit) return null;
 
   return (
     <div className="mb-4 rounded-2xl border border-dashed border-primary/40 bg-background/60 p-4">

@@ -47,7 +47,8 @@ export default function ConventionBilingualEditor({
   ref?: Ref<TextBlockEditorHandle>;
 }) {
   const { user } = useAuth();
-  const isAdmin = user?.role === "admin";
+  // Les éditeurs gèrent les textes de la Convention au même titre que les admins.
+  const canEdit = user?.role === "admin" || user?.role === "editeur";
 
   const [open, setOpen] = useState(false);
   const [fr, setFr] = useState<BilingualTexts>(BILINGUAL_DEFAULTS.fr);
@@ -65,7 +66,7 @@ export default function ConventionBilingualEditor({
   const translationRun = useRef(0);
 
   const settingsQuery = trpc.siteSettings.getAll.useQuery(undefined, {
-    enabled: isAdmin,
+    enabled: canEdit,
   });
   const setSetting = trpc.siteSettings.set.useMutation();
   const translate = trpc.ai.translate.useMutation();
@@ -104,7 +105,7 @@ export default function ConventionBilingualEditor({
    * - une erreur s'affiche une fois, sans bloquer la saisie ni boucler.
    */
   useEffect(() => {
-    if (!isAdmin || !open || !hydrated.current) return;
+    if (!canEdit || !open || !hydrated.current) return;
     const pending = FIELDS.filter(field => {
       const value = fr[field.id];
       return (
@@ -141,7 +142,7 @@ export default function ConventionBilingualEditor({
     }, 1000);
 
     return () => window.clearTimeout(timer);
-  }, [fr, open, isAdmin]);
+  }, [fr, open, canEdit]);
 
   const update = (lang: BilingualLang, id: keyof BilingualTexts, value: string) => {
     if (lang === "fr") setFr(prev => ({ ...prev, [id]: value }));
@@ -197,7 +198,7 @@ export default function ConventionBilingualEditor({
 
   useImperativeHandle(ref, () => ({ save }), [save]);
 
-  if (!isAdmin) return null;
+  if (!canEdit) return null;
 
   return (
     <div className="mb-4 rounded-2xl border border-dashed border-primary/40 bg-background/60 p-4 text-left">
