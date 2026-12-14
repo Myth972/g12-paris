@@ -21,6 +21,23 @@ async function ensureUploadsDir() {
 }
 
 /**
+ * Une base distante (Turso/libSQL) est partagée avec la production :
+ * y enregistrer une URL /uploads/… locale y crée une image cassée,
+ * car le fichier n'existe que sur le disque de dev.
+ */
+export function isRemoteDatabaseUrl(url: string | undefined): boolean {
+  if (!url) return false;
+  if (/^(file:|memory:|:memory:)/i.test(url)) return false;
+  try {
+    const parsed = new URL(url);
+    if (!/^(libsql|https?|wss?):$/.test(parsed.protocol)) return false;
+    return !["localhost", "127.0.0.1", "::1"].includes(parsed.hostname);
+  } catch {
+    return false;
+  }
+}
+
+/**
  * Saves a file to the local filesystem or Vercel Blob
  */
 export async function storagePut(
@@ -49,6 +66,24 @@ export async function storagePut(
   if (process.env.VERCEL) {
     throw new Error(
       "Vercel Blob n'est pas configuré. Veuillez créer un Blob Store dans le dashboard Vercel et redéployer."
+    );
+  }
+
+  // Base distante sans Blob : refuser plutôt que d'enregistrer en base
+  // une URL /uploads/… que la production ne pourra jamais servir.
+  // ALLOW_LOCAL_UPLOADS=1 reste une échappatoire explicite (tests, debug).
+  const databaseUrl =
+    process.env.DATABASE_URL || process.env.TURSO_DATABASE_URL;
+  if (
+    isRemoteDatabaseUrl(databaseUrl) &&
+    process.env.ALLOW_LOCAL_UPLOADS !== "1"
+  ) {
+    throw new Error(
+      "Upload local refusé : la base de données est distante mais " +
+        "BLOB_READ_WRITE_TOKEN n'est pas configuré ici. Le fichier serait " +
+        "enregistré en /uploads/… et introuvable en production. " +
+        "Configure le token Blob en local, ou uploade depuis l'admin " +
+        "du site en production."
     );
   }
 
