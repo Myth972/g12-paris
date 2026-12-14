@@ -75,7 +75,6 @@ export function useBlobUpload() {
           // connaît pas cacheControlMaxAge.
         });
 
-        setIsUploading(false);
         return {
           url: result.url,
           key: result.pathname,
@@ -102,12 +101,16 @@ export function useBlobUpload() {
           contentType: file.type,
         });
 
-        setIsUploading(false);
         return {
           url: result.url,
           key: result.key,
           pathname: result.key,
         } as UploadResult;
+      } finally {
+        // Aussi quand le fallback local échoue (ex. garde-fou serveur
+        // base distante sans Blob) : ne pas laisser le spinner bloqué,
+        // l'erreur remonte à l'appelant.
+        setIsUploading(false);
       }
     },
     [tokenMutation, localUploadMutation]
