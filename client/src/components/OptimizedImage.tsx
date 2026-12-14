@@ -63,6 +63,9 @@ export default function OptimizedImage({
   placeholder = true,
   fadeIn = true,
   style,
+  className,
+  onLoad,
+  onError,
   ...rest
 }: OptimizedImageProps) {
   const normalized = normalizeImageSource(src);
@@ -89,14 +92,37 @@ export default function OptimizedImage({
   // via l'état `complete` (le onLoad ne re-tire pas sur une image terminée).
   const imgRef = useRef<HTMLImageElement>(null);
   const [loaded, setLoaded] = useState(false);
+  // Repli en deux temps en cas d'erreur : d'abord le fichier d'origine
+  // sans srcset (si /api/image échoue), puis un placeholder visible
+  // (si l'origine elle-même est introuvable, ex. URL /uploads/… legacy
+  // absente en production) — jamais d'image invisible à opacité 0.
+  const [useOriginal, setUseOriginal] = useState(false);
+  const [failed, setFailed] = useState(false);
 
   useEffect(() => {
     setLoaded(false);
+    setUseOriginal(false);
+    setFailed(false);
     const img = imgRef.current;
     if (img?.complete && img.naturalWidth > 0) {
       setLoaded(true);
     }
   }, [normalized]);
+
+  const handleLoad: ImgHTMLAttributes<HTMLImageElement>["onLoad"] = e => {
+    setLoaded(true);
+    onLoad?.(e);
+  };
+
+  const handleError: ImgHTMLAttributes<HTMLImageElement>["onError"] = e => {
+    if (!useOriginal && normalized) {
+      setUseOriginal(true);
+    } else {
+      setFailed(true);
+      setLoaded(true);
+    }
+    onError?.(e);
+  };
 
   // Style de fondu : la propriété du parent reste prioritaire si fournie.
   const placeholderStyle: CSSProperties = bg
@@ -118,6 +144,28 @@ export default function OptimizedImage({
       }
     : { ...placeholderStyle, ...style };
 
+  // Échec définitif : placeholder visible (fond flouté/couleur si connus,
+  // texte alternatif lisible) plutôt qu'une zone invisible.
+  if (failed) {
+    return (
+      <div
+        role="img"
+        aria-label={alt}
+        className={className}
+        style={{
+          ...placeholderStyle,
+          display: "flex",
+          alignItems: "center",
+          justifyContent: "center",
+          textAlign: "center",
+          ...style,
+        }}
+      >
+        <span>{alt}</span>
+      </div>
+    );
+  }
+
   // Source non transformable → rendu <img> classique, sans régression.
   if (!normalized) {
     return (
@@ -127,6 +175,28 @@ export default function OptimizedImage({
         loading={loading}
         decoding={decoding}
         style={style}
+        className={className}
+        onLoad={handleLoad}
+        onError={handleError}
+        {...rest}
+      />
+    );
+  }
+
+  // Repli fichier d'origine : les variantes /api/image ont échoué,
+  // on retente l'URL telle quelle, sans srcset.
+  if (useOriginal) {
+    return (
+      <img
+        ref={imgRef}
+        src={normalized}
+        alt={alt}
+        loading={loading}
+        decoding={decoding}
+        style={imgStyle}
+        className={className}
+        onLoad={handleLoad}
+        onError={handleError}
         {...rest}
       />
     );
@@ -148,7 +218,9 @@ export default function OptimizedImage({
         loading={loading}
         decoding={decoding}
         style={imgStyle}
-        onLoad={() => setLoaded(true)}
+        className={className}
+        onLoad={handleLoad}
+        onError={handleError}
         {...rest}
       />
     </picture>
