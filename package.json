@@ -53,7 +53,7 @@
     "@radix-ui/react-toggle": "^1.2.4",
     "@radix-ui/react-toggle-group": "^1.2.4",
     "@radix-ui/react-tooltip": "^1.4.4",
-    "@shikijs/core": "^3.14.0",
+    "@shikijs/core": "^4.6.1",
     "@shikijs/engine-javascript": "^3.14.0",
     "@shikijs/langs": "^3.14.0",
     "@shikijs/themes": "^3.14.0",
