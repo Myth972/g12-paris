@@ -10,8 +10,11 @@ import { Redis } from "@upstash/redis";
  * en mémoire se réinitialise à chaque cold start et ne limite donc rien
  * réellement. Upstash Redis donne un compteur global.
  *
- * Si UPSTASH_REDIS_REST_URL / UPSTASH_REDIS_REST_TOKEN ne sont pas
- * configurés, on retombe sur le comportement en mémoire (utile en dev).
+ * Les identifiants Redis sont lus depuis UPSTASH_REDIS_REST_URL /
+ * UPSTASH_REDIS_REST_TOKEN, ou depuis KV_REST_API_URL / KV_REST_API_TOKEN
+ * (noms posés par l'intégration Vercel Marketplace d'Upstash). Si aucune
+ * paire n'est configurée, on retombe sur le comportement en mémoire
+ * (utile en dev).
  */
 
 const windowMs = 60 * 1000;
@@ -19,15 +22,14 @@ const windowMs = 60 * 1000;
 let redis: Redis | null = null;
 let hasRedis = false;
 
+const redisUrl =
+  process.env.UPSTASH_REDIS_REST_URL || process.env.KV_REST_API_URL;
+const redisToken =
+  process.env.UPSTASH_REDIS_REST_TOKEN || process.env.KV_REST_API_TOKEN;
+
 try {
-  if (
-    process.env.UPSTASH_REDIS_REST_URL &&
-    process.env.UPSTASH_REDIS_REST_TOKEN
-  ) {
-    redis = new Redis({
-      url: process.env.UPSTASH_REDIS_REST_URL,
-      token: process.env.UPSTASH_REDIS_REST_TOKEN,
-    });
+  if (redisUrl && redisToken) {
+    redis = new Redis({ url: redisUrl, token: redisToken });
     hasRedis = true;
   }
 } catch (error) {
